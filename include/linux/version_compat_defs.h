@@ -434,7 +434,6 @@ kbase_mm_get_unmapped_area_helper(struct mm_struct *mm, struct file *filp, unsig
  */
 #include <linux/timer.h>
 #include <linux/hrtimer.h>
-#include <linux/dma-fence.h>
 #include <linux/shmem_fs.h>
 #include <linux/mm.h>
 
@@ -507,6 +506,12 @@ static inline struct file *kbase_shmem_file_setup_noreserve(const char *name, lo
  */
 #ifndef KBASE_HAVE_WQ_PERCPU
 #define WQ_PERCPU 0
+#endif
+
+/* SYSTEM_SLEEP_PM_OPS() was added in v5.17 */
+#include <linux/pm.h>
+#ifndef SYSTEM_SLEEP_PM_OPS
+#define SYSTEM_SLEEP_PM_OPS(suspend_fn, resume_fn) SET_SYSTEM_SLEEP_PM_OPS(suspend_fn, resume_fn)
 #endif
 
 #endif /* _VERSION_COMPAT_DEFS_H_ */
