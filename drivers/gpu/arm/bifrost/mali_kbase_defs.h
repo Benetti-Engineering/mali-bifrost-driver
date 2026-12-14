@@ -69,7 +69,9 @@
 #endif /* CONFIG_MALI_ARBITER_SUPPORT */
 
 #include <linux/memory_group_manager_for_bifrost.h>
+#if IS_ENABLED(CONFIG_ROCKCHIP_OPP)
 #include <soc/rockchip/rockchip_opp_select.h>
+#endif
 
 #include <linux/atomic.h>
 #include <linux/mempool.h>
@@ -1212,10 +1214,12 @@ struct kbase_device {
 	struct list_head kctx_list;
 	struct mutex kctx_list_lock;
 
+#if IS_ENABLED(CONFIG_ROCKCHIP_OPP)
 	struct rockchip_opp_info opp_info;
+	struct monitor_dev_info *mdev_info;
+#endif
 	bool is_runtime_resumed;
 	unsigned long current_nominal_freq;
-	struct monitor_dev_info *mdev_info;
 #ifdef CONFIG_MALI_BIFROST_DEVFREQ
 	struct devfreq_dev_profile devfreq_profile;
 	struct devfreq *devfreq;
