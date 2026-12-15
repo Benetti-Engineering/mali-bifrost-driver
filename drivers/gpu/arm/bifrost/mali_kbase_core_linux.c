@@ -455,12 +455,22 @@ static int get_irqs(struct kbase_device *kbdev, struct platform_device *pdev)
 		 * first then try using Lower case names. If both attempts fail then
 		 * we assume there is no IRQ resource specified for the GPU.
 		 */
-		irq = platform_get_irq_byname(pdev, irq_names_caps[i]);
-		if (irq < 0) {
-			static const char *const irq_names[] = { "job", "mmu", "gpu" };
+		static const char *const irq_names[] = { "job", "mmu", "gpu" };
+		const char *name = irq_names_caps[i];
 
+		/* The mainline device tree binding uses Lower case names:
+		 * look for them first when the device tree has them, as
+		 * platform_get_irq_byname() logs an error for each name it
+		 * does not find.
+		 */
+		if (pdev->dev.of_node &&
+		    of_property_match_string(pdev->dev.of_node, "interrupt-names",
+					     irq_names[i]) >= 0)
+			name = irq_names[i];
+
+		irq = platform_get_irq_byname(pdev, name);
+		if (irq < 0 && name != irq_names[i])
 			irq = platform_get_irq_byname(pdev, irq_names[i]);
-		}
 
 		if (irq < 0)
 			return irq;
