@@ -29,49 +29,54 @@
 
 #include "mali_kbase_config_platform.h"
 
+/*
+ * The clocks and the regulators can be shared with other devices or
+ * be always on, so whether they are enabled says nothing about the
+ * references held by this driver: keep track of them, to enable and
+ * disable each clock and regulator exactly once.
+ */
 static void enable_gpu_power_control(struct kbase_device *kbdev)
 {
 	unsigned int i;
 
+	if (kbdev->power_control_enabled)
+		return;
+
 #if defined(CONFIG_REGULATOR)
 	for (i = 0; i < kbdev->nr_regulators; i++) {
-		if (WARN_ON(kbdev->regulators[i] == NULL))
-			;
-		else if (!regulator_is_enabled(kbdev->regulators[i]))
+		if (!WARN_ON(kbdev->regulators[i] == NULL))
 			WARN_ON(regulator_enable(kbdev->regulators[i]));
 	}
 #endif
 
 	for (i = 0; i < kbdev->nr_clocks; i++) {
-		if (WARN_ON(kbdev->clocks[i] == NULL))
-			;
-		else if (!__clk_is_enabled(kbdev->clocks[i]))
+		if (!WARN_ON(kbdev->clocks[i] == NULL))
 			WARN_ON(clk_prepare_enable(kbdev->clocks[i]));
 	}
+
+	kbdev->power_control_enabled = true;
 }
 
 static void disable_gpu_power_control(struct kbase_device *kbdev)
 {
 	unsigned int i;
 
+	if (!kbdev->power_control_enabled)
+		return;
+
 	for (i = 0; i < kbdev->nr_clocks; i++) {
-		if (WARN_ON(kbdev->clocks[i] == NULL))
-			;
-		else if (__clk_is_enabled(kbdev->clocks[i])) {
+		if (!WARN_ON(kbdev->clocks[i] == NULL))
 			clk_disable_unprepare(kbdev->clocks[i]);
-			WARN_ON(__clk_is_enabled(kbdev->clocks[i]));
-		}
 	}
 
 #if defined(CONFIG_REGULATOR)
 	for (i = 0; i < kbdev->nr_regulators; i++) {
-		if (WARN_ON(kbdev->regulators[i] == NULL))
-			;
-		else if (regulator_is_enabled(kbdev->regulators[i]))
+		if (!WARN_ON(kbdev->regulators[i] == NULL))
 			WARN_ON(regulator_disable(kbdev->regulators[i]));
 	}
 #endif
 
+	kbdev->power_control_enabled = false;
 }
 
 static int pm_callback_power_on(struct kbase_device *kbdev)
@@ -209,6 +214,14 @@ static int kbase_device_runtime_init(struct kbase_device *kbdev)
 	pm_runtime_set_autosuspend_delay(kbdev->dev, AUTO_SUSPEND_DELAY);
 	pm_runtime_use_autosuspend(kbdev->dev);
 
+#if !MALI_USE_CSF
+	/*
+	 * The device is declared active, so the first runtime PM transition
+	 * is a suspend: hold the references it is going to release.
+	 */
+	enable_gpu_power_control(kbdev);
+#endif
+
 	pm_runtime_set_active(kbdev->dev);
 	pm_runtime_enable(kbdev->dev);
 
@@ -233,6 +246,11 @@ static void kbase_device_runtime_disable(struct kbase_device *kbdev)
 			 __func__, atomic_read(&kbdev->dev->power.usage_count));
 
 	pm_runtime_disable(kbdev->dev);
+
+#if !MALI_USE_CSF
+	/* Release the references if the device was left active */
+	disable_gpu_power_control(kbdev);
+#endif
 }
 #endif /* KBASE_PM_RUNTIME */
 
