@@ -8,7 +8,9 @@ as an external module against mainline kernels.
 It exposes the `/dev/mali0` device with the kbase 11.x (job manager) user/kernel
 interface, for the proprietary Mali userspace libraries (for example the Rockchip g24p0 libraries for the Mali-G31 and Mali-G52).
 
-Supported GPUs: Mali-G31, G51, G52, G71, G72, G76 (and the Midgard GPUs still supported by this driver version).
+Supported GPUs: Mali-G31, G51, G52, G71, G72, G76, the job manager Valhall
+GPUs such as the Mali-G57 (and the Midgard GPUs still supported by this
+driver version).
 
 ## Changes compared to the Rockchip kernel
 
@@ -18,6 +20,10 @@ Supported GPUs: Mali-G31, G51, G52, G71, G72, G76 (and the Midgard GPUs still su
   clock and the `mali` supply.
 - The default configuration of out-of-tree builds is set by `Kbuild`
   (see `drivers/gpu/arm/bifrost/Kbuild.defaults`).
+- The reset lines of the GPU node (`resets`) are deasserted, as needed
+  by the Allwinner SoCs.
+- The `arm,mali-valhall-jm` compatible of the mainline device trees, used
+  for the Mali-G57 of the Allwinner A523, is supported.
 - Compatibility with Linux 4.9 to 7.3.
 
 The kernel tree layout is kept, to make it easy to compare with and to

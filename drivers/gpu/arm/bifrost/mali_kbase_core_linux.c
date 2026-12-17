@@ -25,6 +25,7 @@
 #include <mali_kbase_gator.h>
 #include <mali_kbase_reg_track.h>
 #include <mali_kbase_mem_linux.h>
+#include <linux/reset.h>
 #ifdef CONFIG_MALI_BIFROST_DEVFREQ
 #include <linux/devfreq.h>
 #include <backend/gpu/mali_kbase_devfreq.h>
@@ -4690,6 +4691,47 @@ static void kbase_opp_put_regulator(struct kbase_device *kbdev)
 }
 #endif
 
+#if defined(CONFIG_OF) && IS_ENABLED(CONFIG_RESET_CONTROLLER) && \
+	(KERNEL_VERSION(4, 15, 0) <= LINUX_VERSION_CODE)
+static void kbase_reset_control_assert(void *data)
+{
+	reset_control_assert(data);
+}
+
+/* Some SoCs, such as the Allwinner ones, keep the GPU in reset until its
+ * reset lines, listed by the "resets" property, are deasserted.
+ */
+static int kbase_reset_control_init(struct kbase_device *kbdev)
+{
+	struct reset_control *rstc;
+	int err;
+
+	rstc = devm_reset_control_array_get_optional_shared(kbdev->dev);
+	if (IS_ERR(rstc)) {
+		err = PTR_ERR(rstc);
+		if (err != -EPROBE_DEFER)
+			dev_err(kbdev->dev, "Failed to get the reset lines (%d)\n", err);
+		return err;
+	}
+	if (!rstc)
+		return 0;
+
+	err = reset_control_deassert(rstc);
+	if (err) {
+		dev_err(kbdev->dev, "Failed to deassert the reset lines (%d)\n", err);
+		return err;
+	}
+
+	return devm_add_action_or_reset(kbdev->dev, kbase_reset_control_assert, rstc);
+}
+#else
+static int kbase_reset_control_init(struct kbase_device *kbdev)
+{
+	CSTD_UNUSED(kbdev);
+	return 0;
+}
+#endif
+
 int power_control_init(struct kbase_device *kbdev)
 {
 #ifndef CONFIG_OF
@@ -4714,6 +4756,10 @@ int power_control_init(struct kbase_device *kbdev)
 		return -ENODEV;
 
 	pdev = to_platform_device(kbdev->dev);
+
+	err = kbase_reset_control_init(kbdev);
+	if (err)
+		return err;
 
 #if defined(CONFIG_REGULATOR)
 	/* Since the error code EPROBE_DEFER causes the entire probing
@@ -6263,6 +6309,7 @@ static const struct of_device_id kbase_dt_ids[] = { { .compatible = "arm,malit6x
 						    { .compatible = "arm,mali-midgard" },
 						    { .compatible = "arm,mali-bifrost" },
 						    { .compatible = "arm,mali-valhall" },
+						    { .compatible = "arm,mali-valhall-jm" },
 						    { /* sentinel */ } };
 MODULE_DEVICE_TABLE(of, kbase_dt_ids);
 #endif
