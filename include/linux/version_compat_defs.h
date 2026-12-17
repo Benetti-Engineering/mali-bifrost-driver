@@ -514,4 +514,17 @@ static inline struct file *kbase_shmem_file_setup_noreserve(const char *name, lo
 #define SYSTEM_SLEEP_PM_OPS(suspend_fn, resume_fn) SET_SYSTEM_SLEEP_PM_OPS(suspend_fn, resume_fn)
 #endif
 
+/* PG_private was removed in Linux 7.4: a page is private when its
+ * private field is set, so there is no flag left to set or clear.
+ */
+#if (KERNEL_VERSION(7, 4, 0) <= LINUX_VERSION_CODE)
+static inline void SetPagePrivate(struct page *page)
+{
+}
+
+static inline void ClearPagePrivate(struct page *page)
+{
+}
+#endif
+
 #endif /* _VERSION_COMPAT_DEFS_H_ */
